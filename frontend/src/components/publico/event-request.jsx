@@ -68,6 +68,11 @@ export function PublicContact() {
   setError(""); setNotice("");
   if (data.name.trim().length < 2) { setError("Ingresa un nombre de al menos 2 caracteres."); form.elements.name.focus(); return; }
   if (!data.phone) { setError("Ingresa tu teléfono."); form.elements.phone.focus(); return; }
+  if (data.requestedDate && occupiedDates.includes(data.requestedDate)) {
+    setError("Selecciona otra fecha, ese día está ocupado.");
+    form.elements.requestedDate?.focus();
+    return;
+  }
   if (!data.service) { setError("Ingresa el servicio que necesitas."); form.elements.service.focus(); return; }
   sending.current = true; setBusy(true);
   try {
