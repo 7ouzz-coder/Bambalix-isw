@@ -12,6 +12,7 @@ export function paymentRoutes(db) {
   router.get("/:id/receipt", controller.obtenerComprobante);
   router.get("/:id", controller.obtenerPorId);
   router.post("/", json({ type: "application/vnd.bambalix.payment+json", limit: "3mb" }), validatePaymentReceipt, validateCreatePayment, controller.registrarRecepcion);
+  router.post("/:id/receipt", json({ type: "application/vnd.bambalix.payment+json", limit: "3mb" }), validatePaymentReceipt, controller.adjuntarComprobante);
   router.post("/:id/verify", requirePaymentVerifier, controller.verificar);
 
   return router;

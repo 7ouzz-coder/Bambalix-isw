@@ -31,7 +31,7 @@ async function setup() {
   } });
   eventIds.push(event.id);
   const quote = await db.quote.create({ data: { code: randomUUID(), eventId: event.id, clientId: client.id, total: 100, status: "EN_REVISION" } });
-  const payment = await db.payment.create({ data: { quoteId: quote.id, amount: 50, method: "EFECTIVO", status: "REGISTRADO" } });
+  const payment = await db.payment.create({ data: { quoteId: quote.id, amount: 50, method: "EFECTIVO", status: "REGISTRADO", receipt: { create: { mime: "image/png", content: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=", "base64") } } } });
   return { quote, payment };
 }
 const approve = quote => quoteService(db).aprobar(quote.id, manager);

@@ -48,6 +48,7 @@ function setup() {
             method: "TRANSFERENCIA",
             status: "REGISTRADO",
             quote: cotizacionMock,
+            receipt: { mime: "image/png" },
           };
         }
         if (where.id === "pay_ya_verificado") {
@@ -82,10 +83,23 @@ function setup() {
 
 describe("Requisito 3: Registrar y verificar pagos", () => {
   describe("Registro de recepción (POST /api/v1/payments)", () => {
+    it("rechaza un abono sin imagen y no crea registros", async () => {
+      const { api, db } = setup();
+      const response = await api.post("/api/v1/payments").send({ quoteId: "quote_100", method: "EFECTIVO", amount: 100 });
+      expect(response.status).toBe(400);
+      expect(db.payment.create).not.toHaveBeenCalled();
+    });
+    it("rechaza un comprobante PDF para abonos nuevos", async () => {
+      const { api, db } = setup();
+      const response = await api.post("/api/v1/payments").set("Content-Type", "application/vnd.bambalix.payment+json").send({ quoteId: "quote_100", method: "EFECTIVO", amount: 100, receipt: { mime: "application/pdf", base64: "JVBERi0=" } });
+      expect(response.status).toBe(400);
+      expect(db.payment.create).not.toHaveBeenCalled();
+    });
     it("registra pago en efectivo con estado REGISTRADO sin alterar saldo disponible aún", async () => {
       const { api, db } = setup();
 
-      const response = await api.post("/api/v1/payments").send({
+      const response = await api.post("/api/v1/payments").set("Content-Type", "application/vnd.bambalix.payment+json").send({
+        receipt: { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=" },
         quoteId: "quote_100",
         method: "efectivo",
         amount: 100000,
@@ -102,7 +116,8 @@ describe("Requisito 3: Registrar y verificar pagos", () => {
     it("rechaza métodos no permitidos como pasarelas bancarias o tarjetas de crédito", async () => {
       const { api } = setup();
 
-      const response = await api.post("/api/v1/payments").send({
+      const response = await api.post("/api/v1/payments").set("Content-Type", "application/vnd.bambalix.payment+json").send({
+        receipt: { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=" },
         quoteId: "quote_100",
         method: "tarjeta_credito",
         amount: 50000,
@@ -115,7 +130,8 @@ describe("Requisito 3: Registrar y verificar pagos", () => {
     it("rechaza si el monto excede el saldo pendiente real (total - pagos verificados)", async () => {
       const { api, db } = setup();
       // Total: 500.000, Verificados: 200.000 -> Saldo pendiente: 300.000
-      const response = await api.post("/api/v1/payments").send({
+      const response = await api.post("/api/v1/payments").set("Content-Type", "application/vnd.bambalix.payment+json").send({
+        receipt: { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=" },
         quoteId: "quote_100",
         method: "efectivo",
         amount: 300001,
@@ -129,7 +145,8 @@ describe("Requisito 3: Registrar y verificar pagos", () => {
     it("rechaza montos que desbordan el límite Decimal de base de datos", async () => {
       const { api, db } = setup();
 
-      const response = await api.post("/api/v1/payments").send({
+      const response = await api.post("/api/v1/payments").set("Content-Type", "application/vnd.bambalix.payment+json").send({
+        receipt: { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=" },
         quoteId: "quote_100",
         method: "efectivo",
         amount: 1000000000000,
@@ -258,4 +275,31 @@ it("aplica solamente los filtros válidos del listado de pagos", async () => {
   const api = request(createApp({ db: { payment: { findMany } }, webOrigin: "http://localhost:3000" }));
   expect((await api.get("/api/v1/payments?quoteId=quote_100&status=REGISTRADO&method=EFECTIVO")).status).toBe(200);
   expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { quoteId: "quote_100", status: "REGISTRADO", method: "EFECTIVO" } }));
+});
+
+describe("Comprobante obligatorio y pagos anteriores", () => {
+  const gerente = { id: "gerente-prueba", authenticated: true };
+  const image = { mime: "image/png", content: Buffer.from("89504e470d0a1a0a", "hex") };
+  it("rechaza verificar un pago anterior sin imagen sin cambiar su estado", async () => {
+    const { db } = setup();
+    db.payment.findUnique.mockImplementation(async () => ({ id: "pay_antiguo", quoteId: "quote_100", status: "REGISTRADO", amount: 100, receipt: null, quote: cotizacionMock }));
+    const service = paymentService(db, { authorizePaymentVerification: async () => true });
+    await expect(service.verificar("pay_antiguo", gerente)).rejects.toMatchObject({ statusCode: 409 });
+    expect(db.payment.updateMany).not.toHaveBeenCalled();
+  });
+  it("permite adjuntar imagen a un pago anterior pendiente", async () => {
+    const { db } = setup();
+    db.payment.findUnique.mockResolvedValue({ id: "pay_antiguo", status: "REGISTRADO" });
+    db.paymentReceipt = { upsert: vi.fn().mockResolvedValue({ paymentId: "pay_antiguo", mime: image.mime }) };
+    const result = await paymentService(db).adjuntarComprobante("pay_antiguo", image);
+    expect(result.mime).toBe("image/png");
+    expect(db.paymentReceipt.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { paymentId: "pay_antiguo" } }));
+  });
+  it("no modifica un abono ya verificado al intentar adjuntar una imagen", async () => {
+    const { db } = setup();
+    db.payment.findUnique.mockResolvedValue({ id: "pay_antiguo", status: "VERIFICADO" });
+    db.paymentReceipt = { upsert: vi.fn() };
+    await expect(paymentService(db).adjuntarComprobante("pay_antiguo", image)).rejects.toMatchObject({ statusCode: 409 });
+    expect(db.paymentReceipt.upsert).not.toHaveBeenCalled();
+  });
 });

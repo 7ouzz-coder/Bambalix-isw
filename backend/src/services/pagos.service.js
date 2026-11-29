@@ -15,7 +15,7 @@ export function paymentService(
       return db.payment.findMany({
         where,
         include: {
-          receipt: { select: { paymentId: true } },
+          receipt: { select: { paymentId: true, mime: true } },
           quote: {
             select: {
               id: true,
@@ -98,12 +98,25 @@ export function paymentService(
       return db.paymentReceipt.findUnique({ where: { paymentId } });
     },
 
+    async adjuntarComprobante(paymentId, receipt) {
+      return db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId} FOR UPDATE`;
+        const payment = await tx.payment.findUnique({ where: { id: paymentId } });
+        if (!payment) { const error = new Error("Pago no encontrado"); error.statusCode = 404; throw error; }
+        if (payment.status !== "REGISTRADO") { const error = new Error("Solo se puede adjuntar comprobante a un pago pendiente"); error.statusCode = 409; throw error; }
+        return tx.paymentReceipt.upsert({ where: { paymentId }, create: { paymentId, ...receipt }, update: receipt, select: { paymentId: true, mime: true } });
+      });
+    },
+
     async registrarRecepcion(data, actor, receipt) {
       const identity = paymentVerifierSchema.safeParse(actor);
       if (!identity.success) {
         const error = new Error("Se requiere una sesión interna válida para registrar pagos");
         error.statusCode = 401;
         throw error;
+      }
+      if (!receipt || !["image/jpeg", "image/png"].includes(receipt.mime)) {
+        const error = new Error("Adjunta una imagen del comprobante"); error.statusCode = 400; throw error;
       }
       return db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM quotes WHERE id = ${data.quoteId} FOR UPDATE`;
@@ -210,7 +223,7 @@ export function paymentService(
         }
         const paymentActual = await tx.payment.findUnique({
           where: { id: paymentId },
-          include: { quote: { include: { payments: true } } },
+          include: { receipt: { select: { mime: true } }, quote: { include: { payments: true } } },
         });
 
         if (!paymentActual || paymentActual.quoteId !== initial.quoteId) {
@@ -232,6 +245,12 @@ export function paymentService(
           const err = new Error(
             `Solo se pueden verificar pagos en estado REGISTRADO (estado actual: ${paymentActual.status})`,
           );
+          err.statusCode = 409;
+          throw err;
+        }
+
+        if (!["image/jpeg", "image/png"].includes(paymentActual.receipt?.mime)) {
+          const err = new Error("Adjunta una imagen del comprobante antes de verificar el abono");
           err.statusCode = 409;
           throw err;
         }
