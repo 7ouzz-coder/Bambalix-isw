@@ -40,27 +40,27 @@ export async function getQuoteFinancialSummary(quoteId) {
   return paymentRequest(`/quote/${quoteId}/summary`);
 }
 
-export async function registerPayment(payload, file) {
-  if (file) {
-    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 2 * 1024 * 1024) {
-      throw new Error("Selecciona un PDF, JPEG o PNG de hasta 2 MB");
-    }
-    const encoded = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(",")[1]);
-      reader.onerror = () => reject(new Error("No se pudo leer el comprobante"));
-      reader.readAsDataURL(file);
-    });
-    return paymentRequest("", {
-      method: "POST",
-      headers: { "Content-Type": "application/vnd.bambalix.payment+json" },
-      body: JSON.stringify({ ...payload, receipt: { mime: file.type, base64: encoded } }),
-    });
+async function receiptPayload(file) {
+  if (!file || !["image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 2 * 1024 * 1024) {
+    throw new Error("Selecciona una imagen JPEG o PNG de hasta 2 MB");
   }
-  return paymentRequest("", {
-    method: "POST",
-    body: JSON.stringify(payload),
+  const encoded = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("No se pudo leer el comprobante"));
+    reader.readAsDataURL(file);
   });
+  return { mime: file.type, base64: encoded };
+}
+
+export async function registerPayment(payload, file) {
+  const receipt = await receiptPayload(file);
+  return paymentRequest("", { method: "POST", headers: { "Content-Type": "application/vnd.bambalix.payment+json" }, body: JSON.stringify({ ...payload, receipt }) });
+}
+
+export async function attachPaymentReceipt(paymentId, file) {
+  const receipt = await receiptPayload(file);
+  return paymentRequest(`/${encodeURIComponent(paymentId)}/receipt`, { method: "POST", headers: { "Content-Type": "application/vnd.bambalix.payment+json" }, body: JSON.stringify({ receipt }) });
 }
 
 /**

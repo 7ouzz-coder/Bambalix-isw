@@ -57,6 +57,15 @@ export function paymentController(db) {
       }
     },
 
+    async adjuntarComprobante(req, res, next) {
+      try {
+        res.status(201).json(await service.adjuntarComprobante(req.params.id, res.locals.paymentReceipt));
+      } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });
+        next(error);
+      }
+    },
+
     async verificar(req, res, next) {
       try {
         const authorizedService = paymentService(db, { authorizePaymentVerification: async identity => identity.id === req.user.id && req.user.role === "GERENTE" });

@@ -23,8 +23,8 @@ it("atribuye el pago a la sesión real y rechaza autoría enviada desde el naveg
     const login = await api.post("/api/v1/auth/login").send({ email: user.email, password });
     expect(login.status).toBe(200);
     const cookie = login.headers["set-cookie"][0].split(";")[0];
-    const payload = { quoteId: quote.id, amount: 50, method: "EFECTIVO" };
-    const send = body => api.post("/api/v1/payments").set("Cookie", cookie).set("x-csrf-token", login.body.csrfToken).send(body);
+    const payload = { quoteId: quote.id, amount: 50, method: "EFECTIVO", receipt: { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=" } };
+    const send = body => api.post("/api/v1/payments").set("Cookie", cookie).set("x-csrf-token", login.body.csrfToken).set("Content-Type", "application/vnd.bambalix.payment+json").send(body);
     expect((await send({ ...payload, registeredBy: "otra-persona" })).status).toBe(400);
     expect(await db.payment.count({ where: { quoteId: quote.id } })).toBe(0);
     const result = await send(payload);

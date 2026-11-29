@@ -69,10 +69,15 @@ describe("Servicio y validaciones de Pagos en frontend", () => {
       reference: "Transf. #9988",
     };
 
-    const res = await registerPayment(payload);
+    vi.stubGlobal("FileReader", class { readAsDataURL() { this.result = "data:image/png;base64,iVBORw0KGgo="; this.onload(); } });
+    const res = await registerPayment(payload, { type: "image/png", size: 8 });
     expect(res.id).toBe("pay_1");
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/v1\/payments$/);
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  });
+
+  it("rechaza registrar sin imagen", async () => {
+    await expect(registerPayment({ quoteId: "quote_100" })).rejects.toThrow("Selecciona una imagen");
   });
 
   it("envía solicitud POST para verificar un pago sin cabeceras simuladas", async () => {

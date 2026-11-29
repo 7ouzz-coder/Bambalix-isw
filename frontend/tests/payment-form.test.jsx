@@ -43,3 +43,28 @@ it("conserva la cotización preseleccionada al cerrar y volver a abrir", async (
   expect(document.querySelector("#payment-quote").disabled).toBe(true);
   expect(payments.getQuoteFinancialSummary).toHaveBeenLastCalledWith("q2");
 });
+it("no registra un abono cuando falta la imagen", async () => {
+  await open(); await select("q1");
+  await act(async () => {
+    const amount = document.querySelector("#payment-amount");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(amount, "1000");
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Registrar recepción");
+  expect(document.body.textContent).toContain("Adjunta una imagen del comprobante");
+  expect(payments.registerPayment).not.toHaveBeenCalled();
+});
+it("envía la imagen seleccionada al registrar el abono", async () => {
+  await open(); await select("q1");
+  const file = new File(["comprobante"], "comprobante.png", { type: "image/png" });
+  await act(async () => {
+    const amount = document.querySelector("#payment-amount");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(amount, "1000");
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+    const input = document.querySelector("#payment-receipt");
+    const files = new DataTransfer(); files.items.add(file); input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click("Registrar recepción");
+  expect(payments.registerPayment).toHaveBeenCalledWith(expect.objectContaining({ quoteId: "q1", amount: 1000 }), file);
+});
