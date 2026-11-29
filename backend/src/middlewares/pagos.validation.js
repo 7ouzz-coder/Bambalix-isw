@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { listFiltersSchema } from "../schemas/pagos.schema.js";
 import { createPaymentSchema, paymentVerifierSchema } from "../schemas/pagos.schema.js";
 
@@ -40,22 +41,31 @@ export function validateListFilters(req, res, next) {
 const receiptSignatures = {
   "image/png": "89504e470d0a1a0a",
   "image/jpeg": "ffd8ff",
-  "application/pdf": "255044462d",
 };
 const maxReceiptBytes = 2 * 1024 * 1024;
 
-export function validatePaymentReceipt(req, res, next) {
-  if (!req.is("application/vnd.bambalix.payment+json")) return next();
+export async function validatePaymentReceipt(req, res, next) {
+  if (!req.is("application/vnd.bambalix.payment+json")) return res.status(400).json({ message: "Adjunta una imagen JPEG o PNG del comprobante" });
   const { receipt, ...payment } = req.body ?? {};
   const signature = Object.hasOwn(receiptSignatures, receipt?.mime) && receiptSignatures[receipt.mime];
   const encoded = receipt?.base64;
   if (!signature || typeof encoded !== "string" || !encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
-    return res.status(400).json({ message: "Adjunta un PDF, JPEG o PNG válido" });
+    return res.status(400).json({ message: "Adjunta una imagen JPEG o PNG válida" });
   }
   const content = Buffer.from(encoded, "base64");
   if (content.length > maxReceiptBytes) return res.status(413).json({ message: "El comprobante supera los 2 MB" });
   if (content.toString("base64") !== encoded || !content.toString("hex", 0, signature.length / 2).startsWith(signature)) {
     return res.status(400).json({ message: "El comprobante no coincide con el formato indicado" });
+  }
+  try {
+    const image = sharp(content, { failOn: "warning", limitInputPixels: 40_000_000 });
+    const metadata = await image.metadata();
+    const expectedFormat = receipt.mime === "image/png" ? "png" : "jpeg";
+    if (metadata.format !== expectedFormat) throw new Error("Formato incorrecto");
+    // Leer los píxeles completos detecta archivos truncados que tienen una cabecera válida.
+    await image.stats();
+  } catch {
+    return res.status(400).json({ message: "La imagen del comprobante está dañada o no se puede abrir" });
   }
   res.locals.paymentReceipt = { mime: receipt.mime, content };
   req.body = payment;

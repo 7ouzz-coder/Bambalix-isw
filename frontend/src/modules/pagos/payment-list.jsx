@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Banknote, CheckCircle, CreditCard, DollarSign, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { downloadPaymentReceipt, getPayments, verifyPayment } from "@/services/pagos";
+import { attachPaymentReceipt, downloadPaymentReceipt, getPayments, verifyPayment } from "@/services/pagos";
 import { useSession } from "@/components/sesion/session-gate";
 import styles from "./payment-list.module.css";
 
 export function PaymentList({ revision }) {
   const user = useSession();
+  const canAttach = user?.permissions?.includes("pagos:registrar");
   const canVerify = user?.role === "GERENTE" && user.permissions.includes("pagos:registrar");
   const [verifying, setVerifying] = useState(null);
   const [state, setState] = useState({ loading: true, items: [], error: "" });
@@ -161,6 +162,19 @@ export function PaymentList({ revision }) {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
+                    {payment.status === "REGISTRADO" && canAttach && !["image/jpeg", "image/png"].includes(payment.receipt?.mime) && (
+                      <label>Adjuntar imagen del comprobante
+                        <input type="file" accept="image/jpeg,image/png" disabled={Boolean(verifying)} onChange={async event => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (!file) return;
+                          setVerifying(payment.id); setReceiptError("");
+                          try { await attachPaymentReceipt(payment.id, file); setAttempt(value => value + 1); }
+                          catch (error) { setReceiptError(error.message); }
+                          finally { setVerifying(null); }
+                        }} />
+                      </label>
+                    )}
                     {isVerified ? (
                       <span className="text-xs text-muted-foreground" title={`Verificado por ${payment.verifiedBy || "Tesorería"}`}>
                         {payment.verifiedBy || "Verificado"}
@@ -168,7 +182,7 @@ export function PaymentList({ revision }) {
                     ) : canVerify ? (
                       <Button
                         size="sm"
-                        disabled={Boolean(verifying)}
+                        disabled={Boolean(verifying) || !["image/jpeg", "image/png"].includes(payment.receipt?.mime)}
                         onClick={() => handleVerify(payment.id)}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-xs px-2.5"
                       >

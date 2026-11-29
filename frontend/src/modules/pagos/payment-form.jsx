@@ -92,6 +92,7 @@ export function PaymentForm({ onSaved, preselectedQuoteId = null }) {
   async function onSubmit(data) {
     setServerError("");
     if (quotesLoading || quotesError || loadingSummary || summaryError || !financialSummary) return;
+    if (!receipt) { setServerError("Adjunta una imagen del comprobante"); return; }
     try {
       const payload = {
         quoteId: data.quoteId,
@@ -100,7 +101,7 @@ export function PaymentForm({ onSaved, preselectedQuoteId = null }) {
         reference: data.reference ? data.reference.trim() : null,
       };
 
-      const result = receipt ? await registerPayment(payload, receipt) : await registerPayment(payload);
+      const result = await registerPayment(payload, receipt);
       setReceipt(null);
       reset(preselectedQuoteId ? { ...defaultValues, quoteId: preselectedQuoteId } : defaultValues);
       setOpen(false);
@@ -240,10 +241,10 @@ export function PaymentForm({ onSaved, preselectedQuoteId = null }) {
           </div>
 
           <div className="field">
-            <Label htmlFor="payment-receipt">Comprobante del abono (opcional)</Label>
-            <Input id="payment-receipt" type="file" accept="application/pdf,image/jpeg,image/png"
+            <Label htmlFor="payment-receipt">Imagen del comprobante *</Label>
+            <Input id="payment-receipt" type="file" accept="image/jpeg,image/png"
               disabled={isSubmitting} onChange={event => setReceipt(event.target.files[0] || null)} />
-            <p className="text-xs text-muted-foreground">PDF, JPEG o PNG de hasta 2 MB.</p>
+            <p className="text-xs text-muted-foreground">Imagen JPEG o PNG de hasta 2 MB.</p>
           </div>
 
           <p className="text-sm text-muted-foreground">El registro quedará asociado a tu cuenta.</p>
