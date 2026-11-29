@@ -111,3 +111,42 @@ it('reutiliza la clave si solo cambian espacios o mayúsculas del correo',async(
   expect(service.sendPublicRequest.mock.calls[1][1]).toBe(service.sendPublicRequest.mock.calls[0][1]);
  }finally{await cleanup(page);}
 });
+it('avisa al cliente e impide el envío si la fecha elegida está ocupada en la agenda',async()=>{
+ service.publicAgenda.mockResolvedValue([
+  {
+   id: 1,
+   title: 'Evento confirmado',
+   startsAt: '2028-10-15T10:00:00.000Z',
+   endsAt: '2028-10-15T18:00:00.000Z',
+  },
+ ]);
+ const container=document.createElement('div');document.body.append(container);const root=createRoot(container);
+ await act(async()=>root.render(<PublicContact/>));
+ const page={container,root,form:container.querySelector('form')};
+ try{
+  page.form.elements.name.value='Persona interesada';
+  page.form.elements.email.value='interesada@example.test';
+  page.form.elements.phone.value='+56911223344';
+  page.form.elements.service.value='Banquetería y sonido';
+  // Escribe o tiene seleccionada la fecha ocupada '2028-10-15'
+  page.form.elements.requestedDate.value='2028-10-15';
+  await act(async()=>page.form.elements.requestedDate.dispatchEvent(new Event('change',{bubbles:true})));
+
+  await act(async()=>page.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(service.sendPublicRequest).not.toHaveBeenCalled();
+  const alert=page.container.querySelector('[role="alert"]');
+  expect(alert).not.toBeNull();
+  expect(alert.textContent).toContain('Selecciona otra fecha, ese día está ocupado');
+  expect(document.activeElement).toBe(page.form.elements.requestedDate);
+
+  // Si cambia a una fecha libre, sí permite el envío
+  service.sendPublicRequest.mockResolvedValue({message:'Solicitud recibida'});
+  page.form.elements.requestedDate.value='2028-10-16';
+  await act(async()=>page.form.elements.requestedDate.dispatchEvent(new Event('change',{bubbles:true})));
+
+  await act(async()=>page.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(service.sendPublicRequest).toHaveBeenCalledTimes(1);
+  expect(service.sendPublicRequest.mock.calls[0][0].requestedDate).toBe('2028-10-16');
+  expect(page.container.textContent).toContain('Solicitud recibida');
+ }finally{await cleanup(page);}
+});
