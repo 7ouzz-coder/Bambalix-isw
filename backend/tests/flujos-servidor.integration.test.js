@@ -10,7 +10,7 @@ describe.skipIf(!enabled)('Flujos HTTP integrados',()=>{
   let user,manager,client,event,type,resource,vehicle,quote,payment,publicRequest; let cookie,csrf;
   const api='http://127.0.0.1:55508/api/v1';
   async function call(method,path,body,expected){
-   const response=await fetch(api+path,{method,headers:{...(cookie?{Cookie:cookie,'x-csrf-token':csrf}:{}),'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const response=await fetch(api+path,{method,headers:{...(cookie?{Cookie:cookie,'x-csrf-token':csrf}:{}),'content-type':path === '/payments' ? 'application/vnd.bambalix.payment+json' : 'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
    const data=await response.json().catch(()=>({}));
    expect(response.status,`${method} ${path}: ${JSON.stringify(data)}`).toBe(expected); return data;
   }
@@ -41,8 +41,9 @@ describe.skipIf(!enabled)('Flujos HTTP integrados',()=>{
    await call('PATCH',`/quotes/${quote.id}`,{...editedQuote,notes:'No debe guardarse'},409);
    expect(await call('GET',`/quotes/${quote.id}`,undefined,200)).toMatchObject({status:'EN_REVISION',total:'250',notes:'Revisada'});
    await call('POST',`/quotes/${quote.id}/approve`,{},403);
-   payment=await call('POST','/payments',{quoteId:quote.id,amount:50,method:'EFECTIVO'},201);
-   const savedPayment=await db.payment.findUniqueOrThrow({where:{id:payment.id}}); expect(savedPayment.registeredBy).toBe(user.id);expect(savedPayment.status).toBe('REGISTRADO');
+   payment=await call('POST','/payments',{quoteId:quote.id,amount:50,method:'EFECTIVO',receipt:{mime:'image/png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII='}},201);
+   const savedPayment=await db.payment.findUniqueOrThrow({where:{id:payment.id},include:{receipt:true}}); expect(savedPayment.registeredBy).toBe(user.id);expect(savedPayment.status).toBe('REGISTRADO');
+   expect(savedPayment.receipt?.mime).toBe('image/png'); expect(savedPayment.receipt?.content.length).toBeGreaterThan(0);
    await call('POST',`/payments/${payment.id}/verify`,{},403);
    manager=await createInternalUser(db,{name:'Gerente QA',email:`gerente-${suffix}@example.test`,password,role:'GERENTE',permissions:['cotizaciones:leer','cotizaciones:editar','pagos:leer','pagos:registrar']});
    const managerLogin=await fetch(api+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:manager.email,password})});
