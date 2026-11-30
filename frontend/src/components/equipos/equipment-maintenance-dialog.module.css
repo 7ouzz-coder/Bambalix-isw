@@ -36,8 +36,22 @@
 .photo {
   height: auto;
   min-width: 0;
+  width: 100%;
   padding: 3px;
 }
+
+.followUpDetails { display: grid; gap: 6px; margin: 14px 0 20px; }
+.status { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #edf2ed; color: #31583a; }
+.photoGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.photoCard { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.photoPreview { height: 150px; display: flex; align-items: center; justify-content: center; background: #f7f7f5; border: 1px solid #e2e5e2; border-radius: 8px; color: #66716e; font-size: 13px; }
+.photoPreview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.notes { border-top: 1px solid #e2e5e2; margin-top: 24px; padding-top: 18px; }
+.notes h4 { font-weight: 600; margin-bottom: 8px; }
+.notes > p { color: #66716e; }
+.followUpActions { border-top: 1px solid #e2e5e2; margin: 20px 0; padding-top: 16px; }
+.followUpActions > p { margin-bottom: 10px; }
+@media (max-width: 600px) { .photoGrid { grid-template-columns: 1fr; } }
 
 .photo::file-selector-button {
   min-height: 44px;
