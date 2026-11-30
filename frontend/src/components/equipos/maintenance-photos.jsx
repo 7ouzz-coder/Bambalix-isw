@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { getMaintenancePhoto, saveMaintenancePhoto } from "@/services/equipos";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import styles from "./equipment-maintenance-dialog.module.css";
 
 function Photo({ equipmentId, maintenanceId, stage, label }) {
   const [url, setUrl] = useState("");
@@ -41,16 +43,16 @@ function Photo({ equipmentId, maintenanceId, stage, label }) {
     finally { setBusy(false); }
   }
 
-  return <form onSubmit={submit} className="grid gap-2">
-    <label>{label}<input className="block max-w-full" name="photo" type="file" accept="image/jpeg,image/png" required disabled={busy} /></label>
-    {url && <img src={url} alt={label} className="max-h-48 max-w-full object-contain" />}
+  return <form onSubmit={submit} className={styles.photoCard}>
+    <label className="grid gap-2">{label}<Input className={styles.photo} name="photo" type="file" accept="image/jpeg,image/png" required disabled={busy} /></label>
+    <div className={styles.photoPreview}>{url ? <img src={url} alt={label} /> : <span>Sin foto guardada</span>}</div>
     {error && <p role="alert" className="field-error">{error}</p>}
     <Button type="submit" variant="outline" disabled={busy}>{busy ? "Subiendo…" : "Guardar foto"}</Button>
   </form>;
 }
 
 export function MaintenancePhotos(props) {
-  return <div className="grid gap-4 sm:grid-cols-2">
+  return <div className={styles.photoGrid}>
     <Photo {...props} stage="before" label="Foto de antes de la mantención" />
     <Photo {...props} stage="after" label="Foto de después de la mantención" />
   </div>;
