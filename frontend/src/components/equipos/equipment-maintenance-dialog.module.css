@@ -1,0 +1,74 @@
+.dialog:global([data-slot="dialog-content"]) {
+  width: calc(100% - 2rem);
+  max-width: 42rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.form {
+  gap: 16px;
+}
+
+.dates {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dates > div {
+  min-width: 0;
+}
+
+.dates input {
+  width: 100%;
+  min-width: 0;
+}
+
+.form [aria-invalid="true"] {
+  border-color: #98251b;
+  box-shadow: none;
+  outline: none;
+}
+
+.form [aria-invalid="true"]:focus-visible {
+  outline: 1px solid #98251b;
+}
+
+.photo {
+  height: auto;
+  min-width: 0;
+  padding: 3px;
+}
+
+.photo::file-selector-button {
+  min-height: 44px;
+  margin-right: 12px;
+  padding-inline: 12px;
+  border: 1px solid #b6c1bd;
+  border-radius: 6px;
+  background: #f2f4f1;
+  color: #17252c;
+  cursor: pointer;
+}
+
+.photo:enabled::file-selector-button:hover {
+  background: #e5eae6;
+}
+
+.photo:disabled::file-selector-button {
+  cursor: default;
+}
+
+.actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  flex-wrap: wrap;
+  background: #fff;
+  padding-block: 12px;
+}
+
+@media (min-width: 600px) {
+  .dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
