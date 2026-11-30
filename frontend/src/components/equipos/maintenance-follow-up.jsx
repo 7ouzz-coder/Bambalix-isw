@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/list-pagination";
 import { MaintenanceActionForm } from "./maintenance-action-form";
 import { MaintenancePhotos } from "./maintenance-photos";
+import styles from "./equipment-maintenance-dialog.module.css";
 
 export function MaintenanceFollowUp({ equipmentId, maintenanceId, busy, onBack, onChanged }) {
   const id = useId();
@@ -42,23 +43,30 @@ export function MaintenanceFollowUp({ equipmentId, maintenanceId, busy, onBack, 
       <p role="alert" className="error-message">{state.error}</p>
       <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button>
     </> : <>
-      <p>{maintenance.reason}</p>
-      <p>Periodo: {new Date(maintenance.startsAt).toLocaleString("es-CL")} — {new Date(maintenance.endsAt).toLocaleString("es-CL")}</p>
-      <p>Estado: <strong>{maintenance.closedAt ? "Cerrada" : "Abierta"}</strong></p>
+      <div className={styles.followUpDetails}>
+        <p>{maintenance.reason}</p>
+        <p>Periodo: {new Date(maintenance.startsAt).toLocaleString("es-CL")} — {new Date(maintenance.endsAt).toLocaleString("es-CL")}</p>
+        <p>Estado: <strong className={styles.status}>{maintenance.closedAt ? "Cerrada" : "Abierta"}</strong></p>
+      </div>
       {maintenance.closedAt ? <>
         <p>Cierre: <time dateTime={maintenance.closedAt}>{new Date(maintenance.closedAt).toLocaleString("es-CL")}</time></p>
         <p>Resultado: {maintenance.closingNotes}</p>
-      </> : action ? <MaintenanceActionForm key={action} equipmentId={equipmentId} maintenanceId={maintenanceId} closing={action === "close"} busy={busy} onSaved={saved} onCancel={() => setAction("")} /> : <div className="form-actions flex-wrap">
-        <Button variant="outline" onClick={() => { setNotice(""); setAction("note"); }}>Añadir observación</Button>
-        <Button onClick={() => { setNotice(""); setAction("close"); }}>Cerrar mantención</Button>
-      </div>}
-      <p className="form-note">Para cerrar una mantención abierta, guarda primero la foto después de la mantención.</p>
+      </> : null}
       <MaintenancePhotos equipmentId={equipmentId} maintenanceId={maintenanceId} />
+      <div className={styles.notes}>
       <h4>Bitácora de observaciones</h4>
       {state.items.length ? <ol>{state.items.map(note => <li key={note.id}>
         <p><time dateTime={note.createdAt}>{new Date(note.createdAt).toLocaleString("es-CL")}</time></p><p>{note.content}</p>
       </li>)}</ol> : <p>No hay observaciones de seguimiento.</p>}
-      <ListPagination page={page} pages={state.pages} disabled={state.loading || Boolean(action)} label="Páginas de observaciones" onChange={setPage} />
+      {state.pages > 1 && <ListPagination page={page} pages={state.pages} disabled={state.loading || Boolean(action)} label="Páginas de observaciones" onChange={setPage} />}
+      </div>
+      {!maintenance.closedAt && (action ? <MaintenanceActionForm key={action} equipmentId={equipmentId} maintenanceId={maintenanceId} closing={action === "close"} busy={busy} onSaved={saved} onCancel={() => setAction("")} /> : <div className={styles.followUpActions}>
+        <p className="form-note">Para cerrar la mantención, primero guarda la foto de después.</p>
+        <div className="form-actions flex-wrap">
+          <Button variant="outline" onClick={() => { setNotice(""); setAction("note"); }}>Añadir observación</Button>
+          <Button onClick={() => { setNotice(""); setAction("close"); }}>Cerrar mantención</Button>
+        </div>
+      </div>)}
     </>}
     <Button type="button" variant="outline" disabled={Boolean(action)} onClick={onBack}>Volver a mantenciones</Button>
   </section>;
