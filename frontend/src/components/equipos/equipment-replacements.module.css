@@ -24,3 +24,96 @@
 .panel :global(.form-actions) {
   flex-wrap: wrap;
 }
+
+.event {
+  color: #4c5c64;
+  margin-bottom: 12px;
+}
+
+.requests {
+  margin-block: 12px;
+}
+
+.requests .request {
+  gap: 12px;
+  padding-block: 14px;
+  border-bottom: 1px solid #e2e5e1;
+}
+
+.status {
+  justify-self: start;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: #f4f2ee;
+  color: #4b423a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status[data-status="PENDING"] {
+  background: #fff1cf;
+  color: #664803;
+}
+
+.status[data-status="APPROVED"] {
+  background: #e9f3eb;
+  color: #25594a;
+}
+
+.status[data-status="REJECTED"] {
+  background: #faebe7;
+  color: #98251b;
+}
+
+.swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.details {
+  display: grid;
+  gap: 6px;
+}
+
+.details > div {
+  display: grid;
+  gap: 2px 12px;
+  grid-template-columns: 7.25rem minmax(0, 1fr);
+}
+
+.details dt {
+  color: #4c5c64;
+  font-weight: 600;
+}
+
+.details time {
+  color: inherit;
+  font-size: inherit;
+}
+
+.decision {
+  display: grid;
+  gap: 4px;
+  background: #f6f7f4;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.decision time {
+  margin-inline-start: 6px;
+}
+
+.decisionActions {
+  justify-content: flex-start;
+  padding-top: 12px;
+}
+
+@media (max-width: 420px) {
+  .details > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

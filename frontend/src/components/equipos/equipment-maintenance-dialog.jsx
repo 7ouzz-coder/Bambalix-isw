@@ -12,6 +12,7 @@ import { maintenanceFormSchema } from "@/schemas/mantenciones.schema";
 import { maintenancePageSchema } from "@/schemas/historial-recursos.schema";
 import { createEquipmentMaintenance, getEquipmentMaintenances } from "@/services/equipos";
 import { MaintenanceFollowUp } from "./maintenance-follow-up";
+import styles from "./equipment-maintenance-dialog.module.css";
 
 const blank = { startsAt: "", endsAt: "", reason: "" };
 
@@ -22,10 +23,11 @@ function MaintenancePanel({ equipment, busy, onClose, onChanged }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(null);
+  const photoInput = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
   const [history, setHistory] = useState({ loading: true, items: [], total: 0, pages: 1, error: "" });
   const { register, handleSubmit, reset, setError: setFieldError, formState: { errors, isSubmitting } } = useForm({
-    resolver: zodResolver(maintenanceFormSchema), defaultValues: blank, mode: "onTouched",
+    resolver: zodResolver(maintenanceFormSchema), defaultValues: blank, mode: "onSubmit",
   });
 
   useEffect(() => {
@@ -65,6 +67,7 @@ function MaintenancePanel({ equipment, busy, onClose, onChanged }) {
       onChanged?.();
       reset(blank);
       setPhoto(null);
+      if (photoInput.current) photoInput.current.value = "";
       setPage(1); setAttempt(value => value + 1);
       setNotice("Periodo de mantención registrado.");
     } catch (failure) {
@@ -79,31 +82,32 @@ function MaintenancePanel({ equipment, busy, onClose, onChanged }) {
     onBack={() => setSelectedId(null)} onChanged={() => setAttempt(value => value + 1)} />;
 
   return <>
-    <form noValidate className="equipment-form" onSubmit={handleSubmit(submit)}>
-      <p className="form-note">Las fechas se muestran en la hora local de tu dispositivo. Registrar un periodo no cambia por sí solo el estado operativo del equipo.</p>
-      {[{ key: "startsAt", label: "Inicio" }, { key: "endsAt", label: "Término" }].map(field => <div className="field" key={field.key}>
-        <Label htmlFor={`${id}-${field.key}`}>{field.label} *</Label>
-        <Input id={`${id}-${field.key}`} type="datetime-local" {...register(field.key)} disabled={isSubmitting} required aria-invalid={Boolean(errors[field.key])} aria-describedby={errors[field.key] ? `${id}-${field.key}-error` : undefined} />
-        {errors[field.key] && <p id={`${id}-${field.key}-error`} className="field-error">{errors[field.key].message}</p>}
-      </div>)}
+    <form id={`${id}-form`} noValidate className={`equipment-form ${styles.form}`} onSubmit={handleSubmit(submit)}>
+      <p className="form-note">El periodo usa la hora local de tu dispositivo.</p>
+      <div className={styles.dates}>
+        {[{ key: "startsAt", label: "Inicio" }, { key: "endsAt", label: "Término" }].map(field => <div className="field" key={field.key}>
+          <Label htmlFor={`${id}-${field.key}`}>{field.label} *</Label>
+          <Input id={`${id}-${field.key}`} type="datetime-local" {...register(field.key)} disabled={isSubmitting} required aria-invalid={Boolean(errors[field.key])} aria-describedby={errors[field.key] ? `${id}-${field.key}-error` : undefined} />
+          {errors[field.key] && <p id={`${id}-${field.key}-error`} className="field-error">{errors[field.key].message}</p>}
+        </div>)}
+      </div>
       <div className="field">
         <Label htmlFor={`${id}-reason`}>Motivo *</Label>
         <textarea id={`${id}-reason`} className="equipment-status-reason" rows={3} maxLength={500} {...register("reason")} disabled={isSubmitting} required aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? `${id}-reason-error` : undefined} />
         {errors.reason && <p id={`${id}-reason-error`} className="field-error">{errors.reason.message}</p>}
       </div>
-      <label>Foto antes de la mantención *
-        <input type="file" accept="image/jpeg,image/png" required disabled={isSubmitting}
+      <div className="field">
+        <Label htmlFor={`${id}-photo`}>Foto antes de la mantención *</Label>
+        <Input id={`${id}-photo`} className={styles.photo} ref={photoInput} type="file" accept="image/jpeg,image/png" required disabled={isSubmitting}
           onChange={event => setPhoto(event.target.files?.[0] || null)} />
-      </label>
+      </div>
       {error && <p role="alert" className="error-message">{error}</p>}
       {notice && <p role="status" className="equipment-status-notice">{notice}</p>}
-      <div className="form-actions flex-wrap"><Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>Cerrar</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando…" : "Registrar mantención"}</Button></div>
     </form>
     <section className="equipment-status-history" aria-labelledby={`${id}-history`} aria-busy={history.loading}>
       <h3 id={`${id}-history`}>Periodos de mantención</h3>
       {history.loading ? <p role="status">Consultando mantenciones…</p> : history.error ? <><p role="alert" className="error-message">{history.error}</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button></> : <>
-        <p role="status">{history.total} {history.total === 1 ? "periodo registrado" : "periodos registrados"}</p>
-        {history.items.length === 0 ? <p>No hay mantenciones registradas.</p> : <ol>{history.items.map(item => <li key={item.id}>
+        {history.items.length === 0 ? <p role="status">Aún no hay mantenciones.</p> : <ol>{history.items.map(item => <li key={item.id}>
           <p>Inicio: <time dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleString("es-CL")}</time></p>
           <p>Término: <time dateTime={item.endsAt}>{new Date(item.endsAt).toLocaleString("es-CL")}</time></p>
           <p>{item.reason}</p>
@@ -111,8 +115,12 @@ function MaintenancePanel({ equipment, busy, onClose, onChanged }) {
           <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => { setNotice(""); setSelectedId(item.id); }}>Ver seguimiento</Button>
         </li>)}</ol>}
       </>}
-      {!history.error && <ListPagination page={page} pages={history.pages} disabled={history.loading || isSubmitting} label="Páginas de mantenciones" onChange={setPage} />}
+      {!history.error && history.pages > 1 && <ListPagination page={page} pages={history.pages} disabled={history.loading || isSubmitting} label="Páginas de mantenciones" onChange={setPage} />}
     </section>
+    <div className={`form-actions ${styles.actions}`}>
+      <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>Cerrar</Button>
+      <Button type="submit" form={`${id}-form`} disabled={isSubmitting}>{isSubmitting ? "Guardando…" : "Registrar mantención"}</Button>
+    </div>
   </>;
 }
 
@@ -121,7 +129,7 @@ export function EquipmentMaintenanceDialog({ equipment, onChanged }) {
   const busy = useRef(false);
   return <Dialog open={open} onOpenChange={value => { if (!busy.current) setOpen(value); }}>
     <DialogTrigger asChild><Button variant="outline" aria-label={`Mantenciones de ${equipment.name}`}>Mantenciones</Button></DialogTrigger>
-    <DialogContent className="equipment-dialog" showCloseButton={false} onEscapeKeyDown={event => { if (busy.current) event.preventDefault(); }} onPointerDownOutside={event => { if (busy.current) event.preventDefault(); }}>
+    <DialogContent className={`equipment-dialog ${styles.dialog}`} showCloseButton={false} onEscapeKeyDown={event => { if (busy.current) event.preventDefault(); }} onPointerDownOutside={event => { if (busy.current) event.preventDefault(); }}>
       <DialogHeader><DialogTitle>Mantenciones del equipo</DialogTitle><DialogDescription>{equipment.name} · {equipment.code || "Sin código"}</DialogDescription></DialogHeader>
       {open && <MaintenancePanel equipment={equipment} busy={busy} onClose={() => setOpen(false)} onChanged={onChanged} />}
     </DialogContent>
